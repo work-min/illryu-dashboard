@@ -309,6 +309,15 @@ export default function RewardPage() {
     const token = await getToken()
     await loadData(token)
   }
+  function editRate(row: Rate) {
+    setRateForm({
+      business: row.business,
+      manager: row.manager,
+      rate: Number(row.rate),
+      effective_from: row.effective_from,
+    })
+    document.getElementById('incentive-management')?.scrollIntoView({ behavior: 'smooth', block: 'start' })
+  }
   async function saveReport(reportType: 'yesterday' | 'month' | 'comparison' | 'custom') {
     const { error } = await supabase.from('reward_reports').insert({
       report_date: kstDate(),
@@ -358,6 +367,7 @@ export default function RewardPage() {
     .kpis{display:grid;grid-template-columns:repeat(6,1fr);gap:12px}.kpi{background:var(--surface);border:1px solid var(--border);border-radius:12px;padding:16px}.kpi label{display:block;font-size:12px;color:var(--muted);margin-bottom:8px}.kpi b{font-size:21px}.kpi b.neg{color:var(--danger)}.kpi b.pos{color:var(--success)}
     .card{background:var(--surface);border:1px solid var(--border);border-radius:12px;padding:16px}.card h3{margin:0 0 12px;font-size:15px}.table-wrap{overflow-x:auto}table{width:100%;border-collapse:collapse;font-size:12px}th{text-align:left;padding:9px 8px;border-bottom:2px solid var(--border);color:var(--muted);white-space:nowrap}td{padding:9px 8px;border-bottom:1px solid var(--border);white-space:nowrap}.amount{text-align:right;font-variant-numeric:tabular-nums}.total td{font-weight:800;background:var(--hover);border-top:2px solid var(--border)}
     .charts{display:grid;grid-template-columns:1.35fr 1fr;gap:16px}.chart-box{height:300px}.two-col{display:grid;grid-template-columns:1fr 1fr;gap:16px}.expense-grid{display:grid;grid-template-columns:1fr 1fr;gap:16px}.form-grid{display:grid;grid-template-columns:repeat(3,1fr);gap:10px}.form-grid input,.form-grid select{height:36px;border:1px solid var(--border);border-radius:6px;background:var(--surface);color:var(--text);padding:0 9px;width:100%}.sync-line{display:flex;gap:8px;align-items:center;color:var(--muted);font-size:12px}.theme{border:0;background:none;font-size:18px;cursor:pointer}.user{font-size:12px;color:var(--muted)}
+    .management-links{display:flex;gap:8px;flex-wrap:wrap;background:var(--surface);border:1px solid var(--border);border-radius:12px;padding:12px 16px}.management-links button{height:38px;padding:0 14px;border-radius:7px;border:1px solid var(--border);background:var(--hover);color:var(--text);font-weight:800;cursor:pointer}.management-links button.primary{background:var(--primary);border-color:var(--primary);color:#fff}
     @media(max-width:1100px){.kpis{grid-template-columns:repeat(3,1fr)}.charts,.two-col,.expense-grid{grid-template-columns:1fr}.header{height:auto;padding:12px 16px}.header-right{flex-wrap:wrap}.nav{order:3;width:100%}}
   `
 
@@ -388,6 +398,16 @@ export default function RewardPage() {
               <div style={{ marginTop: 6, fontSize: 13 }}>{loadError}</div>
             </section>
           )}
+          <section className="management-links" aria-label="리워드 관리 바로가기">
+            <button className="primary" onClick={() => {
+              setExpenseEditing(null)
+              setExpenseForm({ expense_date: kstDate(), payer_business: 'shared', usage_type: '공동', item: '', amount: 0, note: '' })
+              setExpenseOpen(true)
+              document.getElementById('expense-management')?.scrollIntoView({ behavior: 'smooth', block: 'start' })
+            }}>+ 실제 지출 등록</button>
+            <button onClick={() => document.getElementById('expense-management')?.scrollIntoView({ behavior: 'smooth', block: 'start' })}>실제 지출 내역·수정·삭제</button>
+            <button className="primary" onClick={() => document.getElementById('incentive-management')?.scrollIntoView({ behavior: 'smooth', block: 'start' })}>담당자 인센티브율 설정</button>
+          </section>
           <section className="filters">
             <div className="quick">
               <button className={quick === 'yesterday' ? 'active' : ''} onClick={() => setQuick('yesterday')}>전일</button>
@@ -413,7 +433,7 @@ export default function RewardPage() {
               ['회사 귀속 이익', fmtWon(companyProfit), companyProfit >= 0 ? 'pos' : 'neg'],
               ['실제 지출 비용', fmtWon(periodExpenses), 'neg'],
               ['최종 수지', fmtWon(finalProfit), finalProfit >= 0 ? 'pos' : 'neg'],
-              ['투자비 회수율', `${recoveryRate.toFixed(1)}%`, ''],
+              ['투자비 회수율', `${recoveryRate.toFixed(1)}%`, recoveryRate < 0 ? 'neg' : recoveryRate > 0 ? 'pos' : ''],
             ].map(([label, value, cls]) => <div className="kpi" key={String(label)}><label>{label}</label><b className={String(cls)}>{value}</b></div>)}
           </section>
 
@@ -445,7 +465,7 @@ export default function RewardPage() {
           </section>
 
           <section className="expense-grid">
-            <div className="card">
+            <div className="card" id="expense-management">
               <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 12 }}>
                 <h3 style={{ margin: 0 }}>실제 지출 관리</h3>
                 <button className="btn btn-primary" onClick={() => { setExpenseEditing(null); setExpenseForm({ expense_date: kstDate(), payer_business: 'shared', usage_type: '공동', item: '', amount: 0, note: '' }); setExpenseOpen(v => !v) }}>+ 지출 등록</button>
@@ -461,7 +481,7 @@ export default function RewardPage() {
               </div>}
               <div className="table-wrap"><table><thead><tr><th>일자</th><th>결제 사업자</th><th>구분</th><th>항목</th><th className="amount">금액</th><th>비고</th><th></th></tr></thead><tbody>{expenses.map(e => <tr key={e.id}><td>{e.expense_date}</td><td>{e.payer_business === 'shared' ? '공동' : businessLabel(e.payer_business)}</td><td>{e.usage_type}</td><td>{e.item}</td><td className="amount">{fmt(e.amount)}</td><td>{e.note}</td><td><button className="btn" onClick={() => editExpense(e)}>수정</button> <button className="btn btn-danger" onClick={() => void deleteExpense(e.id)}>삭제</button></td></tr>)}</tbody></table></div>
             </div>
-            <div className="card">
+            <div className="card" id="incentive-management">
               <h3>담당자별 인센티브율 설정</h3>
               <div className="form-grid">
                 <select value={rateForm.business} onChange={e => setRateForm(v => ({ ...v, business: e.target.value as Rate['business'] }))}><option value="illryu">일류기획</option><option value="j2lab">제이투랩</option></select>
@@ -470,7 +490,7 @@ export default function RewardPage() {
                 <input type="date" value={rateForm.effective_from} onChange={e => setRateForm(v => ({ ...v, effective_from: e.target.value }))}/>
                 <button className="btn btn-primary" onClick={() => void saveRate()}>율 저장</button>
               </div>
-              <div className="table-wrap" style={{ marginTop: 12 }}><table><thead><tr><th>사업자</th><th>담당자</th><th className="amount">인센티브율</th><th>적용 시작일</th></tr></thead><tbody>{rates.map(r => <tr key={r.id}><td>{businessLabel(r.business)}</td><td>{r.manager}</td><td className="amount">{r.rate}%</td><td>{r.effective_from}</td></tr>)}</tbody></table></div>
+              <div className="table-wrap" style={{ marginTop: 12 }}><table><thead><tr><th>사업자</th><th>담당자</th><th className="amount">인센티브율</th><th>적용 시작일</th><th></th></tr></thead><tbody>{rates.map(r => <tr key={r.id}><td>{businessLabel(r.business)}</td><td>{r.manager}</td><td className="amount">{r.rate}%</td><td>{r.effective_from}</td><td><button className="btn" onClick={() => editRate(r)}>수정</button></td></tr>)}</tbody></table></div>
             </div>
           </section>
 
