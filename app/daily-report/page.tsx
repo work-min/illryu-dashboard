@@ -338,6 +338,7 @@ export default function DailyReportPage() {
           <a className="nav-tab" href="/dashboard">손익 대시보드</a>
           <a className="nav-tab" href="/settlement">정산</a>
           <a className="nav-tab active" href="/daily-report">일마감</a>
+          <a className="nav-tab" href="/reward">리워드 손익</a>
           <button className="theme-toggle" onClick={() => setDark(d => !d)}>{dark ? '☀️' : '🌙'}</button>
           <div className="user-badge">
             {userEmail}
